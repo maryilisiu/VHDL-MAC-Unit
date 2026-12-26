@@ -70,16 +70,20 @@ component rom_matrices is
    );
 end component;  
 
-component  reg_file is
+component banked_reg_file is
   Port (
-     clk : in std_logic;
-     WE: in std_logic;
-     write_address: in std_logic_vector(3 downto 0); --ok to represent 16 el
-     write_data    : in std_logic_vector(31 downto 0); -- from ROM
-     
-     RE : in std_logic;
-     read_address  : in std_logic_vector(3 downto 0);
-     read_data     : out std_logic_vector(31 downto 0)
+    clk: in std_logic;
+    
+    write_bank: in std_logic;
+    read_bank: in std_logic;
+    
+    WE : in std_logic;
+    write_address : in std_logic_vector(3 downto 0);
+    write_data : in std_logic_vector(31 downto 0);
+    
+    RE : in std_logic;
+    read_address : in std_logic_vector(3 downto 0);
+    read_data : out std_logic_vector(31 downto 0)
    );
 end component; 
 
@@ -138,49 +142,55 @@ end component;
 
 
 component CU is
-  Port ( 
+  Port (
      clk: in std_logic;
      start: in std_logic;
      N : in std_logic_vector(4 downto 0);
-     done: out std_logic;  
-     
-     --ce element din marricea rezultat selectam pt a afisa
+     done: out std_logic;
+
+     --ce element din matricea rezultat selectam pt a afisa
      row_sel : in std_logic_vector(3 downto 0);
      col_sel : in std_logic_vector(3 downto 0);
-  
-    --Matrix_loader control signals
+
+     --Matrix_loader control signals
      matrix_loader_curr_row: in std_logic_vector(3 downto 0);
      matrix_loader_curr_col: in std_logic_vector(3 downto 0);
      matrix_loader_load_done: in std_logic;
      matrix_loader_finish: in std_logic;
-     
+
      matrix_loader_start: out std_logic;
      matrix_loader_next_pair: out std_logic;
-     
-     
-   --Reg_A and Reg_B control signals 
-    regA_read: out std_logic;
-    regB_read: out std_logic;
-    curr_reg_poz: out std_logic_vector(3 downto 0);
-    
-    
-   --Multiplier control signals
-    start_mul: out std_logic;
-    done_mul: in std_logic;
-    
-   --Acc control signals
-    acc_start: out std_logic;
-    acc_product_valid:out std_logic;
-    acc_done: in std_logic;
-    acc_curr_step: in std_logic_vector(4 downto 0);
-    
-   
-   --Result_ram control signals
-    result_matrix_WE:out std_logic;
-    result_matrix_wr_adrs: out std_logic_vector(7 downto 0);
-     
-    result_matrix_RE : out std_logic;
-    result_matrix_rd_adrs : out std_logic_vector(7 downto 0)
+
+
+     --Bank control signals
+     read_bank : out std_logic;
+     write_bank : out std_logic;
+
+
+     --Reg_A and Reg_B control signals
+     regA_read: out std_logic;
+     regB_read: out std_logic;
+     curr_reg_poz: out std_logic_vector(3 downto 0);
+
+
+     --Multiplier control signals
+     start_mul: out std_logic;
+     done_mul: in std_logic;
+
+
+     --Acc control signals
+     acc_start: out std_logic;
+     acc_product_valid: out std_logic;
+     acc_done: in std_logic;
+     acc_curr_step: in std_logic_vector(4 downto 0);
+
+
+     --Result_ram control signals
+     result_matrix_WE: out std_logic;
+     result_matrix_wr_adrs: out std_logic_vector(7 downto 0);
+
+     result_matrix_RE: out std_logic;
+     result_matrix_rd_adrs: out std_logic_vector(7 downto 0)
   );
 end component;   
 
@@ -194,10 +204,15 @@ signal rom_data : std_logic_vector (31 downto 0);
 signal N : std_logic_vector(4 downto 0);
 signal base_A, base_B : std_logic_vector(9 downto 0);
 
+--BANK SIGNALS
+signal read_bank : std_logic;
+signal write_bank : std_logic;
+
+
 --REG FILE WRITE SIGNALS
-signal WE_A,WE_B: std_logic;
-signal write_address_A : std_logic_vector(3 downto 0);
-signal write_address_B : std_logic_vector(3 downto 0);
+signal WE_A, WE_B: std_logic;
+signal write_address_A: std_logic_vector(3 downto 0);
+signal write_address_B: std_logic_vector(3 downto 0);
 
 --REG FILE READ SIGNALS
 signal RE_A, RE_B : std_logic;
@@ -280,27 +295,35 @@ MATRIX_LOADER_INST: matrix_loader port map(
 );
 
 
-REG_FILE_A: reg_file port map(
-    clk => clk,
+BANKED_REG_A: banked_reg_file port map(
+    clk=> clk,
+    
+    write_bank => write_bank,
+    read_bank => read_bank,
+    
     WE => WE_A,
     write_address => write_address_A,
-    write_data    => rom_data,
-     
+    write_data => rom_data,
+    
     RE => RE_A,
-    read_address  => curr_reg_poz,
-    read_data     => operand_A
+    read_address => curr_reg_poz,
+    read_data => operand_A
 );
 
 
-REG_FILE_B: reg_file port map(
-    clk => clk,
+BANKED_REG_B: banked_reg_file port map(
+    clk=> clk,
+    
+    write_bank => write_bank,
+    read_bank => read_bank,
+    
     WE => WE_B,
     write_address => write_address_B,
-    write_data    => rom_data,
-     
+    write_data => rom_data,
+    
     RE => RE_B,
-    read_address  => curr_reg_poz,
-    read_data     => operand_B
+    read_address => curr_reg_poz,
+    read_data => operand_B
 );
 
 
@@ -357,6 +380,9 @@ CU_INST: CU port map(
      matrix_loader_start => loader_start,
      matrix_loader_next_pair => next_pair,
      
+     --Bank control signals
+      read_bank => read_bank,
+      write_bank => write_bank,
      
    --Reg_A and Reg_B control signals 
     regA_read => RE_A,
