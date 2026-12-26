@@ -163,8 +163,9 @@ begin
                   end if;
                else--daca nu am terminat coloanele din B trecem la urm coloana din B
                   col_B <= col_B + 1;
+                  col_A <= 0;
                   row_B <= 0;   
-                  state <= ISSUE_B;
+                  state <= ISSUE_A;
                end if;  
             end if;   
             
