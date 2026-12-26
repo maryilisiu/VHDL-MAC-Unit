@@ -249,13 +249,13 @@ begin
     run_case(1, 0, 2, 0, 4);
 
     -- Test 2: Odd matrix size 3x3
-   -- run_case(2, 1, 3, 8, 17);
+    run_case(2, 1, 3, 8, 17);
 
     -- Test 3: Intermediate matrix size 4x4
-   -- run_case(3, 2, 4, 26, 42);
+    run_case(3, 2, 4, 26, 42);
 
     -- Test 4: Maximum matrix size 16x16
---    run_case(4, 3, 16, 58, 314);
+    run_case(4, 3, 16, 58, 314);
 
     wait;
 

@@ -59,11 +59,9 @@ type state_type is(
     START_LOADER,
     WAIT_LOADER,
     START_ACC,
-    READ_REG_A_B,
-    WAIT_REG,
     START_MULT,
+    PREFETCH_NEXT,
     WAIT_MULT,
-    ACCUMULATE,
     CHECK_ACC,
     WRITE_RESULT,
     NEXT_PAIR,
@@ -79,9 +77,23 @@ signal s_result_address : std_logic_vector(7 downto 0);
 signal valid_position : std_logic;
 signal selected_address : std_logic_vector(7 downto 0);
 
+--det cate inmultiri am pornit deja in cadrul dot product ului curecnt
+signal issued_count : unsigned(4 downto 0) := (others => '0');
+
+
+--LE FACEM INDEPENDENTE UNA DE ALTA PT EFICIENTA
+--issued_count: Numarul de inmultiri pornite
+--acc_curr_step: Numrul de produse acumulate
+
+--de exp cat timp facem A0*B0
+--am pornit prima inmultire => issued_count = 1
+--inca nu am acumulat nimic => acc_curr_step = 0
+-- incepem sa citim urm operanzi => curr_reg_poz = 1
+
 begin
 
-curr_reg_poz <= acc_curr_step(3 downto 0);
+--adresa urmatorilor operanzi care trebuie cititi
+curr_reg_poz <= std_logic_vector(issued_count(3 downto 0));
 
 valid_position <= '1'
     when unsigned(row_sel) < unsigned(N)
@@ -118,13 +130,19 @@ matrix_loader_next_pair <= '1'
     and matrix_loader_finish = '0'
     else '0';
 
-regA_read <= '1' when state = READ_REG_A_B else '0';
-regB_read <= '1' when state = READ_REG_A_B else '0';
+regA_read <= '1' when state = START_ACC--incepe un nou dot product
+                 or (state = PREFETCH_NEXT and issued_count < unsigned(N))--multiplicatorul este deja pornit si citim urm pereche
+                 else '0';
+
+regB_read <= '1' when state = START_ACC
+                 or (state = PREFETCH_NEXT and issued_count < unsigned(N))
+                 else '0';
 
 start_mul <= '1' when state = START_MULT else '0';
 
 acc_start <= '1' when state = START_ACC else '0';
-acc_product_valid <= '1' when state = ACCUMULATE else '0';
+acc_product_valid <= '1' when state = WAIT_MULT and done_mul = '1'
+                         else '0';
 
 result_matrix_WE <= '1' when state = WRITE_RESULT else '0';
 
@@ -154,36 +172,40 @@ begin
 
        when WAIT_LOADER =>
             if matrix_loader_finish = '1' then
-                state <= FINISHED_WAIT_RELEASE;
-            elsif matrix_loader_load_done = '1' then
+                state <= FINISHED_WAIT_RELEASE;--am terminat cu toate loadurile
+            elsif matrix_loader_load_done = '1' then--incepem un nou dot product
+                issued_count <= (others => '0');
                 state <= START_ACC;
             end if;
 
        when START_ACC =>
-            state <= READ_REG_A_B;
-
-       when READ_REG_A_B =>
-            state <= WAIT_REG;
-
-       when WAIT_REG =>
+            --start accumulator and read the 1st operands
             state <= START_MULT;
 
-       when START_MULT =>
+       when START_MULT  =>
+            --Start the multiplication using the loaded operands
+            issued_count <= issued_count + 1;
+            state <= PREFETCH_NEXT;
+
+       when PREFETCH_NEXT  =>--suprapunere, citesc urm operanzi cat timp astept sa se inmulteasca cei precedenti
+             --Load the next operands during multiplication
             state <= WAIT_MULT;
+
 
        when WAIT_MULT =>
             if done_mul = '1' then
-               state <= ACCUMULATE;
+               --The current product is sent to the accumulator
+               if issued_count = unsigned(N) then
+                  state <= CHECK_ACC;
+               else
+                  --The next operands are already available
+                  state <= START_MULT;
+               end if;
             end if;
-
-       when ACCUMULATE =>
-            state <= CHECK_ACC;
 
        when CHECK_ACC =>
             if acc_done = '1' then
                state <= WRITE_RESULT;
-            else
-               state <= READ_REG_A_B;
             end if;
 
        when WRITE_RESULT =>
@@ -203,6 +225,7 @@ begin
             if matrix_loader_finish = '1' then
                 state <= FINISHED_WAIT_RELEASE;
             elsif matrix_loader_load_done = '1' then
+                issued_count <= (others => '0');
                 state <= START_ACC;
             end if;
 
